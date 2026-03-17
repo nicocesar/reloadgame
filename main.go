@@ -30,14 +30,22 @@ type SessionData struct {
 	LastVisit    time.Time `json:"last_visit"`
 }
 
+var endingBadges = map[int]string{
+	1: "🔃",
+	2: "😥",
+	3: "⤵️",
+	4: "🔡",
+}
+
 type navCheckRequest struct {
 	Type string `json:"type"`
 }
 
 type navCheckResponse struct {
-	Message      string `json:"message"`
-	ShowClickMe  bool   `json:"show_click_me,omitempty"`
-	ShowNameForm bool   `json:"show_name_form,omitempty"`
+	Message      string   `json:"message"`
+	ShowClickMe  bool     `json:"show_click_me,omitempty"`
+	ShowNameForm bool     `json:"show_name_form,omitempty"`
+	Badges       []string `json:"badges"`
 }
 
 var (
@@ -117,6 +125,37 @@ const pageTemplate = `<!DOCTYPE html>
 			pointer-events: none;
 			z-index: 9999;
 		}
+		.badges-container {
+			position: fixed;
+			bottom: 20px;
+			right: 20px;
+			font-size: 1.5em;
+			cursor: pointer;
+		}
+		.badges-container .badges {
+			display: flex;
+			gap: 4px;
+		}
+		.badges-container .tooltip {
+			visibility: hidden;
+			background-color: #333;
+			color: #fff;
+			text-align: center;
+			padding: 4px 8px;
+			border-radius: 4px;
+			position: absolute;
+			bottom: 100%;
+			right: 0;
+			margin-bottom: 5px;
+			font-size: 0.5em;
+			white-space: nowrap;
+			opacity: 0;
+			transition: opacity 0.3s;
+		}
+		.badges-container:hover .tooltip {
+			visibility: visible;
+			opacity: 1;
+		}
 	</style>
 </head>
 <body>
@@ -132,6 +171,10 @@ const pageTemplate = `<!DOCTYPE html>
 			</form>
 			<div class="name-error" id="name-error" style="display:none"></div>
 		</div>
+	</div>
+	<div class="badges-container" id="badges-container" style="display:none">
+		<div class="badges" id="badges"></div>
+		<div class="tooltip">badges</div>
 	</div>
 	<noscript><h1 style="opacity:1">JavaScript is required to play this game.</h1></noscript>
 	<script>
@@ -210,6 +253,11 @@ const pageTemplate = `<!DOCTYPE html>
 				}
 				if (data.show_name_form) {
 					document.getElementById('name-form-section').style.display = '';
+				}
+				if (data.badges && data.badges.length > 0) {
+					var badgesEl = document.getElementById('badges');
+					badgesEl.textContent = data.badges.join('');
+					document.getElementById('badges-container').style.display = '';
 				}
 				document.getElementById('content').classList.add('visible');
 				if (data.message.indexOf('Ending') !== -1) {
@@ -303,6 +351,37 @@ const congratulationsTemplate = `<!DOCTYPE html>
 			pointer-events: none;
 			z-index: 9999;
 		}
+		.badges-container {
+			position: fixed;
+			bottom: 20px;
+			right: 20px;
+			font-size: 1.5em;
+			cursor: pointer;
+		}
+		.badges-container .badges {
+			display: flex;
+			gap: 4px;
+		}
+		.badges-container .tooltip {
+			visibility: hidden;
+			background-color: #333;
+			color: #fff;
+			text-align: center;
+			padding: 4px 8px;
+			border-radius: 4px;
+			position: absolute;
+			bottom: 100%;
+			right: 0;
+			margin-bottom: 5px;
+			font-size: 0.5em;
+			white-space: nowrap;
+			opacity: 0;
+			transition: opacity 0.3s;
+		}
+		.badges-container:hover .tooltip {
+			visibility: visible;
+			opacity: 1;
+		}
 	</style>
 </head>
 <body>
@@ -320,6 +399,12 @@ const congratulationsTemplate = `<!DOCTYPE html>
 		</div>
 		{{end}}
 	</div>
+	{{if .Badges}}
+	<div class="badges-container">
+		<div class="badges">{{.Badges}}</div>
+		<div class="tooltip">badges</div>
+	</div>
+	{{end}}
 	<script>
 		(function() {
 			(function() {
@@ -447,6 +532,37 @@ const congratulations4Template = `<!DOCTYPE html>
 			pointer-events: none;
 			z-index: 9999;
 		}
+		.badges-container {
+			position: fixed;
+			bottom: 20px;
+			right: 20px;
+			font-size: 1.5em;
+			cursor: pointer;
+		}
+		.badges-container .badges {
+			display: flex;
+			gap: 4px;
+		}
+		.badges-container .tooltip {
+			visibility: hidden;
+			background-color: #333;
+			color: #fff;
+			text-align: center;
+			padding: 4px 8px;
+			border-radius: 4px;
+			position: absolute;
+			bottom: 100%;
+			right: 0;
+			margin-bottom: 5px;
+			font-size: 0.5em;
+			white-space: nowrap;
+			opacity: 0;
+			transition: opacity 0.3s;
+		}
+		.badges-container:hover .tooltip {
+			visibility: visible;
+			opacity: 1;
+		}
 	</style>
 </head>
 <body>
@@ -454,6 +570,12 @@ const congratulations4Template = `<!DOCTYPE html>
 	<div class="container" id="content">
 		<h1>Congratulations! (Ending 4)</h1>
 	</div>
+	{{if .Badges}}
+	<div class="badges-container">
+		<div class="badges">{{.Badges}}</div>
+		<div class="tooltip">badges</div>
+	</div>
+	{{end}}
 	<script>
 		(function() {
 			(function() {
@@ -725,11 +847,33 @@ func congratulations4Handler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	var badges string
+	if session.Ending1Count >= 1 {
+		badges += endingBadges[1]
+	}
+	if session.Ending2Count >= 1 {
+		badges += endingBadges[2]
+	}
+	if session.Ending3Count >= 1 {
+		badges += endingBadges[3]
+	}
+	if session.Ending4Count >= 1 {
+		badges += endingBadges[4]
+	}
+
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	fmt.Fprint(w, congratulations4Template)
+	data := struct {
+		Badges string
+	}{
+		Badges: badges,
+	}
+	if err := congratulations4Tmpl.Execute(w, data); err != nil {
+		log.Printf("Error rendering congratulations4 template: %v", err)
+	}
 }
 
 var congratulationsTmpl = template.Must(template.New("congratulations").Parse(congratulationsTemplate))
+var congratulations4Tmpl = template.Must(template.New("congratulations4").Parse(congratulations4Template))
 
 func congratulationsHandler(w http.ResponseWriter, r *http.Request) {
 	session := getSession(r)
@@ -761,10 +905,25 @@ func congratulationsHandler(w http.ResponseWriter, r *http.Request) {
 	saveSession(w, resetSession)
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	var badges string
+	if resetSession.Ending1Count >= 1 {
+		badges += endingBadges[1]
+	}
+	if resetSession.Ending2Count >= 1 {
+		badges += endingBadges[2]
+	}
+	if resetSession.Ending3Count >= 1 {
+		badges += endingBadges[3]
+	}
+	if resetSession.Ending4Count >= 1 {
+		badges += endingBadges[4]
+	}
 	data := struct {
 		ShowNameForm bool
+		Badges       string
 	}{
 		ShowNameForm: resetSession.Ending3Count >= 1,
+		Badges:       badges,
 	}
 	if err := congratulationsTmpl.Execute(w, data); err != nil {
 		log.Printf("Error rendering congratulations template: %v", err)
@@ -858,6 +1017,21 @@ func navCheckHandler(w http.ResponseWriter, r *http.Request) {
 	// Show name form on main page when user has ending 3 badge
 	if session != nil && session.Ending3Count >= 1 {
 		resp.ShowNameForm = true
+	}
+	// Add badges to response
+	if session != nil {
+		if session.Ending1Count >= 1 {
+			resp.Badges = append(resp.Badges, endingBadges[1])
+		}
+		if session.Ending2Count >= 1 {
+			resp.Badges = append(resp.Badges, endingBadges[2])
+		}
+		if session.Ending3Count >= 1 {
+			resp.Badges = append(resp.Badges, endingBadges[3])
+		}
+		if session.Ending4Count >= 1 {
+			resp.Badges = append(resp.Badges, endingBadges[4])
+		}
 	}
 
 	w.Header().Set("Content-Type", "application/json")
